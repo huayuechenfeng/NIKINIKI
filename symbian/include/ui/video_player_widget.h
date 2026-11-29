@@ -136,6 +136,9 @@ private:
     void saveVolumePreference() const;
     void requestQuality(int quality);
     void createVideoOutputWidget();
+#ifdef Q_OS_SYMBIAN
+    void orderNativeVideoBelowOverlay();
+#endif
     void presentSoftwareFrame(const QImage &frame, qint64 timestamp);
     void clearSoftwareVideoSurface();
     void releasePlaybackSurfaceForOrientation();
@@ -199,6 +202,7 @@ private:
 
     QWidget *m_returnWidget;
     VideoPlayerDelegate *m_delegate;
+    const bool m_compactE7VideoWindows;
     VideoPlaybackBackend *m_player;
     QNetworkAccessManager *m_downloadManager;
     QNetworkReply *m_downloadReply;

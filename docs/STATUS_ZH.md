@@ -1,16 +1,13 @@
 # NIKINIKI 当前状态
 
 > 状态：Active
-> 适用版本：1.3.0 正式发布
-> 最近事实核验：2026-09-12
+> 适用版本：1.6.0
+> 最近事实核验：2026-11-29
 > 本页职责：描述当前实现和验证边界，不记录实验过程或发布校验值
 
 ## 发布基线
 
-NIKINIKI 1.3.0 已完成 `Symbian3Qt474` GCCE Debug/Release 编译、打包、有效签名和用户功能验收
-并公开发布。
-正式安装包、大小、SHA-256、证书和 LGPL 重链接材料只在
-[1.3.0 发布说明](releases/RELEASE_1.3.0_ZH.md)维护。
+当前统一包的安装和签名信息见 [1.6.0 发布说明](releases/RELEASE_1.6.0_ZH.md)。
 
 当前统一包：
 
@@ -18,8 +15,8 @@ NIKINIKI 1.3.0 已完成 `Symbian3Qt474` GCCE Debug/Release 编译、打包、�
 - 使用最低 `Symbian3Qt474` 构建，一个应用 SIS 覆盖 Symbian³、Anna 和 Belle；
 - Nokia 603 / Nokia Belle 是当前主要真机基线；
 - Nokia 603、700、701、808 等原生 Belle 设备继续使用统一包；
-- Nokia N8 / E7 / X7 / C7 等初代 Symbian³ 设备的内置播放器黑屏经核查属于系统底层
-  媒体/显示限制，短期内无法由普通应用代码可靠修复；1.3 提供系统播放器交接作为兼容路径。
+- 内置硬解黑屏修复仅对 Nokia E7 RM-626、Belle Refresh `111.040.1511` 启用。其他设备的可用性按
+  各自固件验证，系统播放器交接仍可用。
 
 ## 已实现能力
 
@@ -150,7 +147,7 @@ Referer。系统播放器的“边下边播”和“下载后播放”语义相�
 
 | 事实 | 维护位置 |
 |---|---|
-| 安装包和签名 | `docs/releases/RELEASE_1.3.0_ZH.md` |
+| 安装包和签名 | `docs/releases/RELEASE_1.6.0_ZH.md` |
 | 真机通过/失败 | `docs/reference/DEVICE_TEST_MATRIX.md` |
 | 工具链版本 | `docs/reference/TOOLCHAIN_REPORT.md` |
 | 当前播放结构 | `docs/developer/PLAYBACK_ARCHITECTURE_ZH.md` |

@@ -35,14 +35,32 @@
 #ifdef Q_OS_SYMBIAN
 #include <e32std.h>
 #include <eikenv.h>
+#include <coecntrl.h>
 #include <apmstd.h>
 #include <apgcli.h>
 #include <aknappui.h>
 #include <apgtask.h>
 #include <f32file.h>
+#include <sysutil.h>
 #endif
 
 namespace wiliwili {
+
+static bool compactE7VideoWindows()
+{
+#ifdef Q_OS_SYMBIAN
+    TBuf<KSysUtilVersionTextLength> version;
+    if (SysUtil::GetSWVersion(version) != KErrNone)
+        return false;
+    QString text = QString::fromUtf16(version.Ptr(), version.Length());
+    text.remove(QLatin1Char('\r'));
+    const QStringList fields = text.split(QLatin1Char('\n'), QString::SkipEmptyParts);
+    return fields.contains(QString::fromLatin1("RM-626")) &&
+           fields.contains(QString::fromLatin1("111.040.1511"));
+#else
+    return false;
+#endif
+}
 
 static bool usesSystemPlayer(int playbackMode)
 {
@@ -2169,6 +2187,7 @@ VideoPlayerWidget::VideoPlayerWidget(
     : QWidget(0, Qt::Window | Qt::FramelessWindowHint),
       m_returnWidget(returnWidget),
       m_delegate(delegate),
+      m_compactE7VideoWindows(compactE7VideoWindows()),
       m_player(0),
       m_downloadManager(new QNetworkAccessManager(this)),
       m_downloadReply(0), m_downloadFile(0),
@@ -2225,6 +2244,8 @@ VideoPlayerWidget::VideoPlayerWidget(
     setWindowTitle(QString::fromLatin1("NIKINIKI Player"));
     setFocusPolicy(Qt::StrongFocus);
     setAttribute(Qt::WA_QuitOnClose, false);
+    if (m_compactE7VideoWindows)
+        setProperty("_q_DummyWindowSurface", true);
     // This persistent controller is the independent top-level used by the
     // verified app-shell native-landscape sequence. Only its native video host
     // and the separate ARGB overlay draw during playback. It is hidden, never
@@ -2293,6 +2314,8 @@ VideoPlayerWidget::~VideoPlayerWidget()
         delete m_player;
         m_player = 0;
     }
+    delete m_videoWidget;
+    m_videoWidget = 0;
     cancelAvcHardwareProbe();
     delete m_avcProbeReader;
     m_avcProbeReader = 0;
@@ -2758,7 +2781,14 @@ void VideoPlayerWidget::handleAvcProbeFailure(const char *reason)
 void VideoPlayerWidget::createVideoOutputWidget()
 {
     if (!m_videoWidget) {
-        m_videoWidget = new QWidget(this);
+        if (m_compactE7VideoWindows) {
+            m_videoWidget = new QWidget(0, Qt::Window | Qt::FramelessWindowHint);
+            m_videoWidget->setProperty("_q_DummyWindowSurface", true);
+            m_videoWidget->setAttribute(Qt::WA_ShowWithoutActivating, true);
+            m_videoWidget->setAttribute(Qt::WA_QuitOnClose, false);
+        } else {
+            m_videoWidget = new QWidget(this);
+        }
         m_videoWidget->setAttribute(Qt::WA_NativeWindow, true);
         m_videoWidget->setAttribute(Qt::WA_NoSystemBackground, true);
         m_videoWidget->setAutoFillBackground(false);
@@ -2771,6 +2801,21 @@ void VideoPlayerWidget::createVideoOutputWidget()
                  << static_cast<void *>(m_softVideoSurface);
     }
 }
+
+#ifdef Q_OS_SYMBIAN
+void VideoPlayerWidget::orderNativeVideoBelowOverlay()
+{
+    if (!m_videoWidget || !m_videoWidget->isWindow() || !m_videoWidget->isVisible() ||
+        !m_overlay || !m_overlay->isVisible())
+        return;
+    CCoeControl *targetControl = m_videoWidget->internalWinId();
+    CCoeControl *overlayControl = m_overlay->internalWinId();
+    RDrawableWindow *target = targetControl ? targetControl->DrawableWindow() : 0;
+    RDrawableWindow *overlay = overlayControl ? overlayControl->DrawableWindow() : 0;
+    if (target && overlay && target->WindowGroupId() == overlay->WindowGroupId())
+        target->SetOrdinalPosition(overlay->OrdinalPosition() + 1);
+}
+#endif
 
 void VideoPlayerWidget::presentSoftwareFrame(
     const QImage &frame,
@@ -2991,6 +3036,8 @@ void VideoPlayerWidget::commitNativeLandscapeWindow()
     QApplication::setActiveWindow(this);
     setFocus(Qt::OtherFocusReason);
     update();
+    if (m_compactE7VideoWindows)
+        m_returnWidget->resize(64, 64);
     startPlaybackPresentation();
 
     qDebug() << "WW:PLAYER_NATIVE_LANDSCAPE_VISIBLE"
@@ -3027,6 +3074,11 @@ void VideoPlayerWidget::startPlaybackPresentation()
         // compositor routing failure while preserving the ARGB overlay.
         m_videoWidget->hide();
 #else
+#ifdef Q_OS_SYMBIAN
+        if (m_videoWidget->isWindow() &&
+            m_videoWidget->testAttribute(Qt::WA_LockLandscapeOrientation) != m_landscapeApplied)
+            m_videoWidget->setAttribute(Qt::WA_LockLandscapeOrientation, m_landscapeApplied);
+#endif
         m_videoWidget->show();
         m_videoWidget->winId();
 #endif
@@ -3051,6 +3103,9 @@ void VideoPlayerWidget::startPlaybackPresentation()
 #endif
     }
     requestPlayerPlatformForeground();
+#ifdef Q_OS_SYMBIAN
+    orderNativeVideoBelowOverlay();
+#endif
     m_startTimerId = startTimer(180);
     qDebug() << "WW:PLAYER_PAGE_PREPARED_NATIVE"
              << size()
@@ -4905,8 +4960,10 @@ void VideoPlayerWidget::updateVideoGeometry(
     // Video fills the actual native-orientation window. Controls and danmaku
     // are true overlays and no longer steal a safe-area strip.
     const QRect targetRect = rect();
-    if (m_videoWidget->geometry() != targetRect)
-        m_videoWidget->setGeometry(targetRect);
+    const QRect nativeRect = m_videoWidget->isWindow()
+        ? QRect(mapToGlobal(targetRect.topLeft()), targetRect.size()) : targetRect;
+    if (m_videoWidget->geometry() != nativeRect)
+        m_videoWidget->setGeometry(nativeRect);
     if (m_softVideoSurface &&
         m_softVideoSurface->geometry() != targetRect)
         m_softVideoSurface->setGeometry(targetRect);
@@ -4970,6 +5027,8 @@ void VideoPlayerWidget::handleForegroundKey(QKeyEvent *event)
 void VideoPlayerWidget::paintEvent(QPaintEvent *event)
 {
     Q_UNUSED(event);
+    if (m_compactE7VideoWindows)
+        return;
     // The final app-shell probe proved that an opaque raster top-level can be
     // painted safely after the 640x360 work-area notification. Keep exposed
     // regions deterministic while MMF or the software frame is starting.
@@ -5165,6 +5224,9 @@ void VideoPlayerWidget::timerEvent(QTimerEvent *event)
             m_overlay->raise();
 #endif
             requestPlayerPlatformForeground();
+#ifdef Q_OS_SYMBIAN
+            orderNativeVideoBelowOverlay();
+#endif
             if (surfaceWasReleased)
                 qDebug() << "WW:PLAYER_NATIVE_HOST_REBUILT"
                          << size() << m_videoWidget->geometry();

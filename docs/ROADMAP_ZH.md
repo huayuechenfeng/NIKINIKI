@@ -1,7 +1,7 @@
 # NIKINIKI 路线图
 
 > 状态：Active
-> 基线：1.3.0 正式发布后的维护主线
+> 基线：1.6.0 维护主线
 > 本页职责：维护 Now / Next / Later，不保存已完成实验的过程
 
 ## Now：维护 1.3 系统播放器兼容基线
@@ -65,9 +65,9 @@ H.264 ref7 支线已经按 H1 结题：Nokia 603 的目标合法 R7 graph 可由
 admission patch 两条路径正确硬解。该项目不再占用 Now/Next；最终证据、产品边界和归档入口见
 [H.264 ref7 硬件解码结题报告](research/player/H264_REF7_HARDWARE_DECODE_FINAL_REPORT_ZH.md)。
 
-E7 黑屏研究已按 [ADR-0010](decisions/0010-freeze-qt-candidate-and-restore-native.md)冻结，
-不占用 Now/Next；边界、证据和续研入口只见
-[E7 MMF Prepare 错误来源](research/player/E7_MMF_PREPARE_ERROR_SOURCE_ZH.md)。
+已验证 E7 固件的修复使用主线原生 MMF 实现。其余固件的取证范围见
+[E7 MMF Prepare 错误来源](research/player/E7_MMF_PREPARE_ERROR_SOURCE_ZH.md)，历史 Qt 产品
+候选继续按 [ADR-0010](decisions/0010-freeze-qt-candidate-and-restore-native.md)冻结。
 
 ## Later：不阻塞播放器主线
 

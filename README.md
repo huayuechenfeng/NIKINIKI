@@ -9,15 +9,12 @@
 </p>
 
 <p align="center">
-  <strong>1.3.0 · 系统播放器兼容播放</strong>
+  <strong>1.6.0 · Nokia E7 内置硬解黑屏修复</strong>
 </p>
 
-> **初代 Symbian³ 播放说明**：Nokia N8 / E7 / X7 / C7 等机型的内置播放器黑屏问题经受控
-> 核查位于系统底层媒体/显示链路，短期内无法由普通应用代码可靠修复。NIKINIKI 1.3 可以在
-> “设置 → 播放方式”中改用系统播放器。系统流式播放会直接交接 360P MP4 链接；如果系统播放器
-> 不能流式打开 HTTPS 视频，可尝试安装
-> [Belle HTTPS Streaming 补丁](https://nnproject.cc/bellehttpsplayer/)，或选择系统播放器的
-> “下载后播放”。调用被系统接受不等于实际播放成功，兼容性仍取决于固件与系统播放器。
+> **初代 Symbian³ 播放说明**：1.6.0 为 Nokia E7 RM-626、Belle Refresh `111.040.1511`
+> 修复内置 MMF 硬解黑屏。其他固件及 N8、X7、C7 等机型可在“设置 → 播放方式”选择系统播放器，
+> 具体步骤见[故障排查](docs/user/TROUBLESHOOTING_ZH.md)。
 
 > **H.264 ref7 破解补丁下载**：
 > [下载 NIKINIKI_REF7_UNIVERSAL_SNR_R1.rmp](https://raw.githubusercontent.com/huayuechenfeng/NIKINIKI/v1.3.0/symbian/patches/h264-ref7/NIKINIKI_REF7_UNIVERSAL_SNR_R1.rmp)。
@@ -40,14 +37,14 @@
 本项目的开发过程中使用了 **vibecoding（AI 辅助编程）**。设计取舍、实机验证、
 构建与发布均由维护者确认。
 
-## 下载 1.3
+## 下载 1.6
 
-- [NIKINIKI 1.3.0 GitHub Release](https://github.com/huayuechenfeng/NIKINIKI/releases/tag/v1.3.0)
-- [直接下载正式 SIS](https://github.com/huayuechenfeng/NIKINIKI/releases/download/v1.3.0/NIKINIKI_1.3.0_release.sis)
-- [LGPL 重链接材料](https://github.com/huayuechenfeng/NIKINIKI/releases/download/v1.3.0/NIKINIKI_1.3.0_relink_materials.zip)
+- [NIKINIKI 1.6.0 GitHub Release](https://github.com/huayuechenfeng/NIKINIKI/releases/tag/v1.6.0)
+- [直接下载正式 SIS](https://github.com/huayuechenfeng/NIKINIKI/releases/download/v1.6.0/NIKINIKI_1.6.0_release.sis)
+- [LGPL 重链接材料](https://github.com/huayuechenfeng/NIKINIKI/releases/download/v1.6.0/NIKINIKI_1.6.0_relink_materials.zip)
 
 安装包大小、SHA-256、签名和重链接材料清单见
-[1.3.0 发布说明](docs/releases/RELEASE_1.3.0_ZH.md)。若新版本安装、启动或系统播放器交接异常，
+[1.6.0 发布说明](docs/releases/RELEASE_1.6.0_ZH.md)。若新版本安装、启动或系统播放器交接异常，
 请到 QQ 群 `977410275` 反馈。
 
 ## 安装前置说明
@@ -62,16 +59,10 @@ Qt Mobility 1.2.x。完整顺序和运行库下载见[安装指南](docs/user/IN
 软件的正常使用、功能获取或源码开放：
 [爱发电支持 NIKINIKI](https://afdian.com/a/nankoku)。
 
-## 1.3 更新重点
+## 1.6 更新重点
 
-播放方式现在提供“内置播放器 / 系统播放器 × 流式 / 边下边播 / 下载后播放”六种选择。
-内置播放器仍是默认值，继续使用 NIKINIKI 的 MMF/FFmpeg 路径；系统播放器模式固定选择并
-核对 360P progressive MP4，再交给手机已关联的播放器。
-
-- 系统“流式”直接打开 MP4 链接，不先下载完整文件；
-- 系统“边下边播”和“下载后播放”目前都会完整下载并核验 MP4，再交接本地文件；
-- 交接前停止内部媒体并恢复竖屏，失败时给出反馈；从系统播放器返回后可以再次使用；
-- 旧设置会迁移，原有内置播放默认值和三种内置模式保持不变。
+对已经验证的 E7 固件，应用会自动使用更轻量的原生视频窗口布局，以降低 MMF 硬解启动时的图形资源开销。
+内置播放器、透明控制层、首页和系统播放器选项继续可用。
 
 ## NIKINIKI 是什么
 
@@ -95,7 +86,7 @@ Bilibili progressive MP4
                       + MMF AAC / 音频主时钟
 ```
 
-需要绕开内置播放时，1.3 还可以把经过核对的 360P MP4 URL 或完整本地文件交给系统播放器。
+需要绕开内置播放时，应用可以把经过核对的 360P MP4 URL 或完整本地文件交给系统播放器。
 NIKINIKI 只能确认系统接受了交接请求，无法确认外部播放器最终是否真的出画面和声音。
 
 这避免了按照 `ref`、DPB、weighted prediction 等参数维护一张不断膨胀的“风险规则表”：

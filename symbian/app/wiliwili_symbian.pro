@@ -1,6 +1,6 @@
 TEMPLATE = app
 TARGET = wiliwili_symbian
-VERSION = 1.3.0
+VERSION = 1.6.0
 DEFINES += WILIWILI_SYMBIAN_VERSION_STR=\"$$VERSION\"
 
 # NIKINIKI is the public product name. Keep the proven executable target,
@@ -276,7 +276,7 @@ symbian {
     DEPLOYMENT += nikiniki_deployment
     LIBS += -lhttp -linetprotutil -lbafl -lefsrv -llibz \
             -lcone -leikcore -leikcoctl -lavkon -lws32 -lapgrfx -lapparc \
-            -lapmime \
+            -lapmime -lsysutil \
             -lmediaclientvideo \
             -lmediaclientvideodisplay -ldevvideo
     # NetworkServices opens the bearer; ReadUserData permits certificate-store

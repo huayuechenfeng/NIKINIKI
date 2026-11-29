@@ -13,6 +13,20 @@
 
 The WLAN address is DHCP-assigned and must be rechecked in CODA before later sessions.
 
+<a id="e7-1-6-mmf"></a>
+
+## E7 1.6.0 内置 MMF 播放
+
+设备为 Nokia E7 RM-626，Belle Refresh `111.040.1511`。参考为同一份 640×360 H.264/AAC MP4。
+
+- 布局对照确认完整应用在保留首页与透明控制层时可使用轻量播放器外壳和同组顶层视频窗。
+  在持续播放的同一进程确认 Broadcom `0x10204C21`、MDF 初始化 `0`、MMF `Prepare=0`，
+  用户确认画面持续运动，偶发短暂停顿后继续播放。
+- 固件限定候选进行了两轮同进程退出和重进。两轮 `Prepare=0`，MMF 位置各推进至 15.6 和
+  13.0 秒，均回到物理 360×640，主窗和首页渲染器保持，播放器对象复用。
+- 普通 1.6.0 Debug 和 Release 均为 GCCE 0 errors、33 warnings。正式签署的 1.6.0 SIS 经逐字节
+  传输校验和设备安装，AppArc 正常打开首页。线上选源测试依赖可用网络。
+
 ## Completed tests
 
 | Test | Build/artifact | Result | Observation |
