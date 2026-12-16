@@ -6,6 +6,8 @@
 #include <QtCore/QString>
 #include <QtCore/QTime>
 #include <QtOpenGL/QGLWidget>
+#include <QtCore/QMap>
+#include <QtGui/QImage>
 
 #include "platform/platform_metrics.h"
 #include "platform/yuv420_frame.h"
@@ -86,6 +88,8 @@ private:
     void startLivePlayback(const RecommendVideoResultCompat &card);
     void requestLivePlayback(int quality, bool qualitySwitch);
     virtual void videoPlayerRequestQuality(int quality);
+    virtual void videoPlayerParkThumbnails();
+    void restorePlayerThumbnails();
     virtual void videoPlayerDidClose(bool externalHandoffPending);
     virtual bool videoPlayerCanPresentYuv420() const;
     virtual void videoPlayerPresentYuv420(
@@ -406,6 +410,7 @@ private:
     QVector<RecommendVideoResultCompat> m_liveCards;
     QVector<int> m_cardImageHandles;
     QVector<int> m_dynamicImageHandles;
+    QMap<int, QImage> m_parkedThumbnails;
     QVector<int> m_contentImageHandles;
     QVector<int> m_detailImageHandles;
     QVector<int> m_sectionImageHandles;

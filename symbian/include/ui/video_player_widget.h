@@ -38,6 +38,7 @@ class VideoPlayerDelegate
 public:
     virtual ~VideoPlayerDelegate() {}
     virtual void videoPlayerRequestQuality(int quality) = 0;
+    virtual void videoPlayerParkThumbnails() {}
     virtual void videoPlayerDidClose(bool externalHandoffPending) = 0;
     virtual bool videoPlayerCanPresentYuv420() const = 0;
     virtual void videoPlayerPresentYuv420(
@@ -71,6 +72,7 @@ public:
     virtual ~VideoPlayerWidget();
 
     void setPlaybackPreferences(int playbackMode, int decoderMode);
+    static QStringList playbackCacheDirectories();
     void openSource(
         const PlaybackSourceCompat &source,
         const QString &title,
@@ -136,6 +138,7 @@ private:
     void saveVolumePreference() const;
     void requestQuality(int quality);
     void createVideoOutputWidget();
+    QString preparePlaybackCacheDirectory() const;
 #ifdef Q_OS_SYMBIAN
     void orderNativeVideoBelowOverlay();
 #endif

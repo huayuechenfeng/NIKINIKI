@@ -10,6 +10,7 @@
 #include <QtCore/QUrl>
 #include <QtCore/QDebug>
 #include <QtCore/QDir>
+#include <QtCore/QCache>
 #include <QtCore/QEvent>
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
@@ -66,6 +67,31 @@ static bool usesSystemPlayer(int playbackMode)
 {
     return playbackMode >=
         static_cast<int>(VideoPlayerWidget::SystemUrlStreamingPlayback);
+}
+
+static QString e7PlaybackCacheDirectory()
+{
+    return QString::fromLatin1("E:/Data/NIKINIKI/PlaybackCache");
+}
+
+QStringList VideoPlayerWidget::playbackCacheDirectories()
+{
+    QStringList directories(QDir::tempPath());
+    if (compactE7VideoWindows())
+        directories.append(e7PlaybackCacheDirectory());
+    return directories;
+}
+
+QString VideoPlayerWidget::preparePlaybackCacheDirectory() const
+{
+    if (m_compactE7VideoWindows) {
+        const QString directory = e7PlaybackCacheDirectory();
+        if (QDir().mkpath(directory))
+            return directory;
+    }
+    const QString directory = QDir::tempPath();
+    QDir().mkpath(directory);
+    return directory;
 }
 
 static bool systemPlayerUsesDirectUrl(int playbackMode)
@@ -191,8 +217,9 @@ static const int KAvcProbeHeaderMaximumBytes = 6 * 1024 * 1024;
 static const int KAvcProbeStalledPollLimit = 20; // 10 seconds at 500 ms.
 static const int KAvcProbeTotalPollLimit = 120;  // 60 seconds at 500 ms.
 static const int KOverlayFrameIntervalMilliseconds = 40; // 25 fps ceiling.
+static const int KE7DanmakuCacheBytes = 768 * 1024;
 static const int KSoftOverlayFrameIntervalMilliseconds = 33; // ~30 fps.
-static const int KSoftPositionRefreshMilliseconds = 500;
+static const int KPositionRefreshMilliseconds = 500;
 // Nokia 603 can open the shared growing file at 2 MiB, but the decoder then
 // catches the network writer during the first seconds. Eight MiB remains a
 // small on-disk head start while avoiding that immediately visible stutter.
@@ -688,7 +715,11 @@ public:
           m_overlayControlsMilliseconds(0),
           m_overlayPainterEndMilliseconds(0),
           m_overlayOtherMilliseconds(0),
-          m_scrollingDanmakuFloorMilliseconds(0)
+          m_scrollingDanmakuFloorMilliseconds(0),
+          m_e7DanmakuImages(KE7DanmakuCacheBytes),
+          m_lastDanmakuPosition(-1),
+          m_e7PaintInterval(KOverlayFrameIntervalMilliseconds),
+          m_e7SteadySamples(0)
 #ifdef WILIWILI_ENABLE_DEVVIDEO_DIRECT_PROBE
           , m_directProbeMode(false), m_directProbeTouchActive(false),
           m_directProbeTouchPoint(0, 0)
@@ -732,6 +763,7 @@ public:
         m_owner = owner;
         m_danmaku.clear();
         m_danmakuTextWidths.clear();
+        m_e7DanmakuImages.clear();
         m_danmakuDisplayStartMilliseconds.clear();
         m_nativeDanmakuActive = false;
         m_danmakuWasVisible = false;
@@ -804,6 +836,7 @@ public:
         m_owner = 0;
         m_danmaku.clear();
         m_danmakuTextWidths.clear();
+        m_e7DanmakuImages.clear();
         m_danmakuDisplayStartMilliseconds.clear();
         m_nativeDanmakuActive = false;
         m_danmakuWasVisible = false;
@@ -858,18 +891,19 @@ public:
         if (m_owner.data() != owner)
             return;
         m_danmaku = items;
-        m_danmakuTextWidths.clear();
-        m_danmakuDisplayStartMilliseconds.clear();
-        QFont widthFont = QApplication::font();
-        widthFont.setBold(true);
-        int widthIndex;
-        for (widthIndex = 0; widthIndex < m_danmaku.size(); ++widthIndex) {
-            widthFont.setPixelSize(qBound(
-                13, m_danmaku.at(widthIndex).fontSize * 2 / 3, 24));
-            m_danmakuTextWidths.append(
-                QFontMetrics(widthFont).width(
-                    m_danmaku.at(widthIndex).text));
-            m_danmakuDisplayStartMilliseconds.append(-1);
+        m_e7DanmakuImages.clear();
+        m_danmakuDisplayStartMilliseconds.fill(-1, items.size());
+        // On E7 the list can arrive during MMF startup. Defer measuring
+        // future comments until their first visible frame.
+        m_danmakuTextWidths.fill(-1, items.size());
+        if (!owner->m_compactE7VideoWindows) {
+            QFont widthFont = QApplication::font();
+            widthFont.setBold(true);
+            for (int index = 0; index < items.size(); ++index) {
+                const DanmakuItemCompat &item = items.at(index);
+                widthFont.setPixelSize(qBound(13, item.fontSize * 2 / 3, 24));
+                m_danmakuTextWidths[index] = QFontMetrics(widthFont).width(item.text);
+            }
         }
         m_danmakuWasVisible = false;
         // Danmaku is fetched after media playback starts. Do not introduce
@@ -928,6 +962,9 @@ public:
 
     void invalidatePositionCache()
     {
+        m_lastDanmakuPosition = -1;
+        m_e7PaintInterval = KOverlayFrameIntervalMilliseconds;
+        m_e7SteadySamples = 0;
         m_positionCacheClock = QTime();
         m_positionCacheBaseMilliseconds = 0;
         m_positionCacheRate = 1.0;
@@ -977,8 +1014,8 @@ public:
 
     // PositionL() is a synchronous MMF call on Symbian.  During software
     // playback the timer, danmaku and controls used to query it independently
-    // in one UI cycle.  Reuse the timer's clock sample for all three paths;
-    // normal MMF playback keeps the old direct query behaviour.
+    // in one UI cycle. Reuse the timer sample for software playback and for
+    // the compact E7 layout, where dense danmaku also drives MMF playback UI.
     qint64 presentationPosition() const
     {
         if (!m_owner || !m_owner->m_player)
@@ -1037,7 +1074,7 @@ public:
         m_overlayOtherMilliseconds = 0;
     }
 
-    qint64 sampleSoftPosition()
+    qint64 samplePresentationPosition()
     {
         if (!m_owner || !m_owner->m_player)
             return 0;
@@ -1051,7 +1088,7 @@ public:
             qAbs(rate - m_positionCacheRate) > 0.001;
         if (m_positionCacheValid && !rateChanged &&
             playing == m_positionCachePlaying &&
-            (!playing || elapsed < KSoftPositionRefreshMilliseconds)) {
+            (!playing || elapsed < KPositionRefreshMilliseconds)) {
             ++m_positionCacheHitCount;
             if (!playing)
                 return m_positionCacheBaseMilliseconds;
@@ -1066,6 +1103,23 @@ public:
         const qint64 position = m_owner->m_player->position();
         m_positionMilliseconds += clock.elapsed();
         ++m_positionQueryCount;
+        // Adapt only the animated overlay. Keep the timer, input events and
+        // decoder running independently, and always use media time for motion.
+        if (m_owner->m_compactE7VideoWindows && m_positionCacheValid &&
+            m_positionCachePlaying && playing && !rateChanged &&
+            !m_owner->m_player->isAvcHardwarePlaybackActive() &&
+            m_danmakuWasVisible && elapsed >= KPositionRefreshMilliseconds) {
+            const qint64 advanced = position - m_positionCacheBaseMilliseconds;
+            const qint64 expected = static_cast<qint64>(elapsed * rate);
+            if (advanced < expected * 9 / 10) {
+                m_e7SteadySamples = 0;
+                m_e7PaintInterval = qMin(120, m_e7PaintInterval + 20);
+            } else if (++m_e7SteadySamples >= 4) {
+                m_e7SteadySamples = 0;
+                m_e7PaintInterval = qMax(KOverlayFrameIntervalMilliseconds,
+                                         m_e7PaintInterval - 10);
+            }
+        }
         m_positionCacheBaseMilliseconds = position;
         m_positionCacheRate = rate;
         m_positionCachePlaying = playing;
@@ -1169,9 +1223,11 @@ protected:
 #endif
         bool controlsChanged = false;
         if (m_owner && m_owner->m_downloadReply) {
+            controlsChanged = !m_controlsVisible;
             m_controlsVisible = true;
             m_controlsAge = 0;
-            m_owner->updateVideoGeometry(true, false);
+            if (controlsChanged || !m_owner->m_compactE7VideoWindows)
+                m_owner->updateVideoGeometry(true, false);
         } else if (m_controlsVisible && !m_qualityMenuVisible &&
             ++m_controlsAge > 90) {
             m_controlsVisible = false;
@@ -1199,15 +1255,19 @@ protected:
                 m_owner->m_glesYuvActive = false;
             }
             m_framePositionValid = false;
+            bool samplePosition = m_owner->m_compactE7VideoWindows &&
+                m_owner->m_player &&
+                (m_controlsVisible || (m_danmakuEnabled && !m_danmaku.isEmpty()));
 #if defined(Q_OS_SYMBIAN) && \
     (defined(WILIWILI_ENABLE_FFMPEG_SOFT_DECODER) || \
      defined(WILIWILI_ENABLE_E7_DEVVIDEO_MEMORY_DIAGNOSTIC))
-            if (avcPlaybackActive) {
+            samplePosition = samplePosition || avcPlaybackActive;
+#endif
+            if (samplePosition) {
                 m_framePositionMilliseconds =
-                    sampleSoftPosition();
+                    samplePresentationPosition();
                 m_framePositionValid = true;
             }
-#endif
             if (m_owner->m_glesYuvActive && m_owner->m_player &&
                 (m_framePositionValid
                     ? m_owner->m_player->takeAvcHardwareYuv420FrameAt(
@@ -1237,12 +1297,25 @@ protected:
             danmakuVisible = hasVisibleDanmaku(
                 presentationPosition());
         }
-        const bool repaint = controlsChanged || m_controlsVisible ||
-            m_qualityMenuVisible || downloadProgressVisible() ||
-            danmakuVisible || m_danmakuWasVisible;
-        m_danmakuWasVisible = danmakuVisible;
-        if (repaint)
+        if (m_owner->m_compactE7VideoWindows) {
+            // Input and the 500 ms player poll already refresh the controls
+            // and download progress. Only animation needs a fast repaint.
+            if (controlsChanged) {
+                update();
+            } else if (!downloadProgressVisible() &&
+                       (danmakuVisible || m_danmakuWasVisible) &&
+                       (m_lastDanmakuPosition < 0 || !danmakuVisible ||
+                        presentationPosition() >= m_lastDanmakuPosition +
+                            static_cast<qint64>(m_e7PaintInterval *
+                                m_owner->m_player->playbackRate()))) {
+                update();
+            }
+        } else if (controlsChanged || m_controlsVisible ||
+                   m_qualityMenuVisible || downloadProgressVisible() ||
+                   danmakuVisible || m_danmakuWasVisible) {
             update();
+        }
+        m_danmakuWasVisible = danmakuVisible;
         event->accept();
     }
 
@@ -1584,6 +1657,9 @@ private:
             const OverlayFastCounterValue danmakuStart =
                 overlayFastCounterNow();
             drawDanmaku(painter);
+            if (m_owner && m_owner->m_compactE7VideoWindows &&
+                m_framePositionValid)
+                m_lastDanmakuPosition = m_framePositionMilliseconds;
             addPaintStageMilliseconds(
                 &m_overlayDanmakuMilliseconds, danmakuStart);
         }
@@ -1723,6 +1799,41 @@ private:
         painter->drawText(position, text);
     }
 
+    struct RasterizedDanmaku {
+        QImage image;
+        QPoint offset;
+    };
+
+    bool drawE7Danmaku(QPainter *painter, int index, const QFont &font,
+                      const QPointF &baseline, const QColor &color)
+    {
+        RasterizedDanmaku *item = m_e7DanmakuImages.object(index);
+        if (!item) {
+            const QString &text = m_danmaku.at(index).text;
+            const QRect ink = QFontMetrics(font).boundingRect(text)
+                .adjusted(-2, -2, 2, 2);
+            if (!ink.isValid() || ink.width() > 1024 || ink.height() > 64)
+                return false;
+            QImage image(ink.size(), QImage::Format_ARGB32_Premultiplied);
+            if (image.isNull())
+                return false;
+            image.fill(0);
+            QPainter raster(&image);
+            raster.setRenderHint(QPainter::TextAntialiasing, true);
+            raster.setFont(font);
+            drawOutlinedText(&raster, -ink.topLeft(), text, color);
+            raster.end();
+            item = new RasterizedDanmaku;
+            item->image = image;
+            item->offset = ink.topLeft();
+            if (!m_e7DanmakuImages.insert(index, item, image.byteCount()))
+                return false;
+        }
+        painter->drawImage(QPoint(qRound(baseline.x()), qRound(baseline.y())) +
+                           item->offset, item->image);
+        return true;
+    }
+
     void drawDanmaku(QPainter *painter)
     {
         if (m_nativeDanmakuActive ||
@@ -1731,6 +1842,8 @@ private:
         const qint64 position = presentationPosition();
         const int laneHeight = qMax(18, canvasHeight() / 12);
         const int lanes = qMax(3, (canvasHeight() - 112) / laneHeight);
+        const bool useE7Raster = m_owner && m_owner->m_compactE7VideoWindows;
+        const int maximumVisible = 18;
 
         // The XML list is sorted by timestamp by the parser. Locate the first
         // potentially visible entry instead of scanning all (up to 1200)
@@ -1781,9 +1894,9 @@ private:
                 painter->setFont(font);
                 lastFontSize = fontSize;
             }
-            const int textWidth = index < m_danmakuTextWidths.size()
-                ? m_danmakuTextWidths.at(index)
-                : QFontMetrics(font).width(item.text);
+            int &textWidth = m_danmakuTextWidths[index];
+            if (textWidth < 0)
+                textWidth = QFontMetrics(font).width(item.text);
             const qreal progress = elapsed /
                 static_cast<qreal>(lifetime);
             qreal x = (canvasWidth() - textWidth) / 2.0;
@@ -1798,10 +1911,11 @@ private:
                         (canvasWidth() + textWidth);
                 y = 58.0 + lane * laneHeight;
             }
-            drawOutlinedText(
-                painter, QPointF(x, y), item.text,
-                QColor::fromRgb(static_cast<QRgb>(item.color)));
-            if (++rendered >= 18)
+            const QPointF baseline(x, y);
+            const QColor color = QColor::fromRgb(static_cast<QRgb>(item.color));
+            if (!useE7Raster || !drawE7Danmaku(painter, index, font, baseline, color))
+                drawOutlinedText(painter, baseline, item.text, color);
+            if (++rendered >= maximumVisible)
                 break;
         }
     }
@@ -2157,6 +2271,10 @@ private:
     qint64 m_overlayOtherMilliseconds;
     qint64 m_scrollingDanmakuFloorMilliseconds;
     QVector<qint64> m_danmakuDisplayStartMilliseconds;
+    QCache<int, RasterizedDanmaku> m_e7DanmakuImages;
+    qint64 m_lastDanmakuPosition;
+    int m_e7PaintInterval;
+    int m_e7SteadySamples;
     QRect m_backBox;
     QRect m_playBox;
     QRect m_progressBox;
@@ -2851,10 +2969,16 @@ void VideoPlayerWidget::releasePlaybackSurfaceForOrientation()
 {
     // Closing can be initiated inside the top-level overlay's mouse event.
     // Keep the controller, native QWidget/RWindow, MMF facade and observer
-    // alive until application shutdown. Only stop playback and hide the host;
-    // the next session reuses the exact same native object graph.
-    if (m_player)
-        m_player->stop();
+    // alive until application shutdown. On E7, Stop alone keeps MMF's video
+    // buffers allocated while the portrait QGL surface grows back to full size.
+    if (m_player) {
+        if (m_compactE7VideoWindows) {
+            if (m_player->mediaStatus() != VideoPlaybackBackend::NoMedia)
+                m_player->clearMedia();
+        } else {
+            m_player->stop();
+        }
+    }
     if (m_videoWidget)
         m_videoWidget->hide();
     clearSoftwareVideoSurface();
@@ -3036,8 +3160,11 @@ void VideoPlayerWidget::commitNativeLandscapeWindow()
     QApplication::setActiveWindow(this);
     setFocus(Qt::OtherFocusReason);
     update();
-    if (m_compactE7VideoWindows)
+    if (m_compactE7VideoWindows) {
         m_returnWidget->resize(64, 64);
+        if (m_delegate)
+            m_delegate->videoPlayerParkThumbnails();
+    }
     startPlaybackPresentation();
 
     qDebug() << "WW:PLAYER_NATIVE_LANDSCAPE_VISIBLE"
@@ -3350,8 +3477,7 @@ void VideoPlayerWidget::startLiveFlvDemuxFallback(int sourceIndex)
     m_liveFlvVideoStarted = false;
     m_softwareVideoRouteSelected = true;
 
-    QDir().mkpath(QDir::tempPath());
-    m_downloadPath = QDir::tempPath() +
+    m_downloadPath = preparePlaybackCacheDirectory() +
         QString::fromLatin1("/wiliwili_live_audio.aac");
     QFile::remove(m_downloadPath);
     m_downloadFile = new LocalDownloadWriter;
@@ -3633,8 +3759,7 @@ void VideoPlayerWidget::startLocalDownloadFallback(
     m_downloadBytes = 0;
     m_downloadTotalBytes = 0;
     if (m_downloadPath.isEmpty()) {
-        QDir().mkpath(QDir::tempPath());
-        m_downloadPath = QDir::tempPath() +
+        m_downloadPath = preparePlaybackCacheDirectory() +
             (liveFlv
                 ? QString::fromLatin1("/wiliwili_live_cache.flv")
                 : QString::fromLatin1("/wiliwili_player_cache.mp4"));
@@ -4603,7 +4728,16 @@ void VideoPlayerWidget::seekTo(qint64 milliseconds)
         return;
     const qint64 target = qBound<qint64>(
         0, milliseconds, qMax<qint64>(0, m_player->duration()));
+    // On E7 a running MMF controller may report the requested timestamp
+    // immediately, then resume at the old position. Seek while paused.
+    const bool playingE7Mmf = m_compactE7VideoWindows &&
+        m_player->state() == VideoPlaybackBackend::PlayingState &&
+        !m_player->isAvcHardwarePlaybackActive();
+    if (playingE7Mmf)
+        m_player->pause();
     m_player->setPosition(target);
+    if (playingE7Mmf && m_player->state() == VideoPlaybackBackend::PausedState)
+        m_player->play();
     if (m_overlay)
         m_overlay->seekDanmakuTo(target);
 
@@ -5359,7 +5493,9 @@ void VideoPlayerWidget::timerEvent(QTimerEvent *event)
             m_delegate->videoPlayerRequestQuality(lowerQuality);
         }
     }
-    m_overlay->update();
+    if (!m_compactE7VideoWindows || m_overlay->controlsVisible() ||
+        m_downloadReply || m_overlay->qualityMenuVisible())
+        m_overlay->update();
     event->accept();
 }
 

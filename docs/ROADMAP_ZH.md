@@ -4,16 +4,16 @@
 > 基线：1.6.0 维护主线
 > 本页职责：维护 Now / Next / Later，不保存已完成实验的过程
 
-## Now：维护 1.3 系统播放器兼容基线
+## Now：维护内置播放和系统播放器兼容性
 
-1.3 已完成 360P MP4 的系统播放器链接/本地文件交接并取得用户功能验收。当前不再扩展新的
-外部播放后端；后续只按[设备测试矩阵](reference/DEVICE_TEST_MATRIX.md)补充不同固件、关联处理器、
-HTTPS、返回与重复使用结果。产品行为和准确边界见[当前状态](STATUS_ZH.md)与
-[1.3.0 发布说明](releases/RELEASE_1.3.0_ZH.md)。
+优先检查 E7 内置硬解的持续出画、弹幕、控制响应和重复进入。保留已有的 360P MP4
+系统播放器链接及本地文件交接，按[设备测试矩阵](reference/DEVICE_TEST_MATRIX.md)补充不同固件、
+关联处理器、HTTPS、返回与重复使用结果。产品行为和准确边界见[当前状态](STATUS_ZH.md)与
+[1.6.0 发布说明](releases/RELEASE_1.6.0_ZH.md)。
 
 ### 1. 播放器稳定性
 
-- 在 1.3 正式 Release 上完成 50 次进入、播放、退出和再次进入；
+- 在当前正式 Release 上完成 50 次进入、播放、退出和再次进入；
 - MMF 安全流与 FFmpeg 风险流交替测试；
 - 分别确认真实 header preflight 的 `ACCEPT → MMF` 和 `REJECT → FFMPEG` 标记；
 - 覆盖暂停、seek、倍速、音量、画质、弹幕开关和控制栏；
@@ -33,11 +33,10 @@ HTTPS、返回与重复使用结果。产品行为和准确边界见[当前状�
 
 ### 3. 系统覆盖
 
-- 在原版 Symbian³、Anna 上安装与 Belle 相同的 1.3.0 正式 SIS；
+- 在原版 Symbian³、Anna 上安装与 Belle 相同的统一 ARMv5 正式 SIS；
 - 核验 Qt 4.7.4、Qt Mobility 1.2.x、TLS、冷启动、首页图片、登录和播放；
-- 初代 Symbian³ 的黑屏验证、停止门和取证方法不在活路线图展开；续研只按
-  [E7 MMF Prepare 错误来源](research/player/E7_MMF_PREPARE_ERROR_SOURCE_ZH.md)和
-  [设备矩阵](reference/DEVICE_TEST_MATRIX.md#e7-hx-timed-20260908)执行；
+- 按[设备矩阵](reference/DEVICE_TEST_MATRIX.md#e7-1-6-mmf)分别核对 E7 固件及其他初代
+  Symbian³ 设备。独立签署包的画面验证须与诊断包、MMF 准备结果分开记录。
 - Nokia 603 已通过共享 `RFile` 增长文件、best-effort 软件视频轨关闭、8 MiB 起播预缓冲、
   完整下载进度 UI 和独立设置列表复测；
 - 收集系统版本、设备型号、运行库版本和完整结果，不把“预期兼容”记为通过。

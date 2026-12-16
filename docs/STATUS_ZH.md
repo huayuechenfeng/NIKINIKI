@@ -94,9 +94,9 @@ Referer。系统播放器的“边下边播”和“下载后播放”语义相�
 - Debug 和 Release 普通构建均已通过，1.0 Release 为 `sbs errors: 0`，32 条为既有 SDK/GCCE 警告。
 - 用户已完成 1.2 Nokia 603 功能验收：首页卡片滚动优化、音量控制、相关推荐、动态正文与评论
   排版均确认可用；普通滚动弹幕从右边缘进入，顶部/底部固定弹幕保持居中。
-- E7 黑屏设备执行已按停止门冻结，转为离线长期研究；完整边界、证据和续研入口只见
-  [E7 MMF Prepare 错误来源](research/player/E7_MMF_PREPARE_ERROR_SOURCE_ZH.md)和
-  [设备矩阵](reference/DEVICE_TEST_MATRIX.md#e7-hx-timed-20260908)，它们不构成播放通过。
+- 当前 E7 固件的内置硬解验证见[设备矩阵](reference/DEVICE_TEST_MATRIX.md#e7-1-6-mmf)。
+  先前的 [MMF Prepare 错误研究](research/player/E7_MMF_PREPARE_ERROR_SOURCE_ZH.md)
+  只用于追溯旧失败路径。
 - 系统播放器交接已覆盖设置迁移、360P MP4 链接直交、完整下载、MP4 核验、失败提示、
   竖屏恢复、返回观测和重复进入。链接模式不会记录完整签名地址，也不会把 Cookie/Referer
   交给外部应用；用户已完成签名候选包的功能测试并确认可以运行。该反馈证明当前交接路径

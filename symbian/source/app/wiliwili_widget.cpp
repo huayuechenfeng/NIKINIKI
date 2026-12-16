@@ -44,6 +44,8 @@
 #include <eikspane.h>
 #endif
 
+bool replaceBrowsingTexture(NVGcontext *context, int image);
+
 namespace wiliwili {
 
 static GLuint compileYuvShader(GLenum type, const char *source)
@@ -614,6 +616,8 @@ void WiliwiliWidget::paintGL()
         return;
     }
 
+    if (!m_parkedThumbnails.isEmpty())
+        restorePlayerThumbnails();
     const float screenWidth = static_cast<float>(width());
     const float screenHeight = static_cast<float>(height());
     nvgBeginFrame(m_context, screenWidth, screenHeight, 1.0f);
@@ -3130,6 +3134,101 @@ void WiliwiliWidget::requestLivePlayback(
     }
 }
 
+void WiliwiliWidget::videoPlayerParkThumbnails()
+{
+    if (!m_context || !m_uiResourcesReady || !m_parkedThumbnails.isEmpty())
+        return;
+    QVector<int> handles;
+    if (m_cardPlaceholderHandle > 0)
+        handles.append(m_cardPlaceholderHandle);
+    if (m_logoHandle > 0)
+        handles.append(m_logoHandle);
+    handles += m_dynamicImageHandles + m_detailImageHandles
+        + m_contentImageHandles + m_sectionImageHandles;
+    if (handles.isEmpty())
+        return;
+    // Keep NanoVG handles and their logical sizes stable across the session.
+    // Only browsing textures are dormant. Never touch fonts or player surfaces.
+    const bool alreadyCurrent = QGLContext::currentContext() == context();
+    if (!alreadyCurrent)
+        makeCurrent();
+    if (QGLContext::currentContext() != context())
+        return;
+    GLint previousFbo = 0, previousTexture = 0, previousPack = 0;
+    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &previousFbo);
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &previousTexture);
+    glGetIntegerv(GL_PACK_ALIGNMENT, &previousPack);
+    GLuint fbo = 0;
+    glGenFramebuffers(1, &fbo);
+    if (fbo && glGetError() == GL_NO_ERROR) {
+        glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+        glPixelStorei(GL_PACK_ALIGNMENT, 4);
+        int budget = 6 * 1024 * 1024;
+        for (int i = 0; i < handles.size(); ++i) {
+            const int handle = handles.at(i);
+            int w = 0, h = 0;
+            nvgImageSize(m_context, handle, &w, &h);
+            if (w <= 0 || h <= 0 || w > budget / 4 / h)
+                continue;
+            const GLuint texture = nvglImageHandleGLES2(m_context, handle);
+            if (!texture || !glIsTexture(texture))
+                continue;
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                                   GL_TEXTURE_2D, texture, 0);
+            if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
+                continue;
+            // Raw RGBA bytes, with identical row order on read and upload.
+            QImage pixels(w, h, QImage::Format_ARGB32);
+            if (pixels.isNull())
+                break;
+            glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, pixels.bits());
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                                   GL_TEXTURE_2D, 0, 0);
+            if (glGetError() != GL_NO_ERROR)
+                continue;
+            if (texture == static_cast<GLuint>(previousTexture) ||
+                !replaceBrowsingTexture(m_context, handle))
+                continue;
+            m_parkedThumbnails.insert(handle, pixels);
+            budget -= pixels.byteCount();
+        }
+        glBindFramebuffer(GL_FRAMEBUFFER, previousFbo);
+        glBindTexture(GL_TEXTURE_2D, previousTexture);
+        glPixelStorei(GL_PACK_ALIGNMENT, previousPack);
+    }
+    if (fbo)
+        glDeleteFramebuffers(1, &fbo);
+    glFinish();
+    if (!alreadyCurrent)
+        doneCurrent();
+}
+
+void WiliwiliWidget::restorePlayerThumbnails()
+{
+    // Called with the main window's context current, before its first UI draw.
+    GLint previousTexture = 0, previousUnpack = 0;
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &previousTexture);
+    glGetIntegerv(GL_UNPACK_ALIGNMENT, &previousUnpack);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    QMap<int, QImage>::iterator it = m_parkedThumbnails.begin();
+    while (it != m_parkedThumbnails.end()) {
+        int w = 0, h = 0;
+        nvgImageSize(m_context, it.key(), &w, &h);
+        if (w == it.value().width() && h == it.value().height()) {
+            glBindTexture(GL_TEXTURE_2D, nvglImageHandleGLES2(m_context, it.key()));
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA,
+                         GL_UNSIGNED_BYTE, it.value().constBits());
+            if (glGetError() != GL_NO_ERROR) {
+                ++it;
+                continue;
+            }
+        }
+        it = m_parkedThumbnails.erase(it);
+    }
+    glBindTexture(GL_TEXTURE_2D, previousTexture);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, previousUnpack);
+}
+
 void WiliwiliWidget::videoPlayerRequestQuality(int quality)
 {
     if (quality <= 0)
@@ -4401,10 +4500,11 @@ void WiliwiliWidget::clearAppCache()
     // Clean both VOD MP4 and live FLV leftovers after crashes/force exits.
     qint64 freedBytes = 0;
     QStringList cachePaths;
-    cachePaths.append(QDir::tempPath() +
-        QString::fromLatin1("/wiliwili_player_cache.mp4"));
-    cachePaths.append(QDir::tempPath() +
-        QString::fromLatin1("/wiliwili_live_cache.flv"));
+    const QStringList directories = VideoPlayerWidget::playbackCacheDirectories();
+    foreach (const QString &directory, directories) {
+        cachePaths.append(directory + QString::fromLatin1("/wiliwili_player_cache.mp4"));
+        cachePaths.append(directory + QString::fromLatin1("/wiliwili_live_cache.flv"));
+    }
     int cacheIndex;
     for (cacheIndex = 0; cacheIndex < cachePaths.size(); ++cacheIndex) {
         const QString cachePath = cachePaths.at(cacheIndex);
