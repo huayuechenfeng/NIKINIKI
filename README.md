@@ -12,9 +12,12 @@
   <strong>1.6.0 · Nokia E7 内置硬解黑屏修复</strong>
 </p>
 
-> **初代 Symbian³ 播放说明**：1.6.0 为 Nokia E7 RM-626、Belle Refresh `111.040.1511`
-> 修复内置 MMF 硬解黑屏。其他固件及 N8、X7、C7 等机型可在“设置 → 播放方式”选择系统播放器，
-> 具体步骤见[故障排查](docs/user/TROUBLESHOOTING_ZH.md)。
+> **初代 Symbian³ 播放说明**
+>
+> 针对 Nokia N8、E7、X7、C7 等初代 Symbian³ 机型可能遇到的内置 MMF 硬解黑屏问题，
+> 1.6.0 提供了修复方案。目前仅在 **Nokia E7（RM-626，Belle Refresh `111.040.1511`）**
+> 上启用该修复并通过[实机测试](docs/reference/DEVICE_TEST_MATRIX.md#e7-1-6-mmf)。
+> 如遇黑屏，可在“设置 → 播放方式”中选择系统播放器，详见[故障排查](docs/user/TROUBLESHOOTING_ZH.md)。
 
 > **H.264 ref7 破解补丁下载**：
 > [下载 NIKINIKI_REF7_UNIVERSAL_SNR_R1.rmp](https://raw.githubusercontent.com/huayuechenfeng/NIKINIKI/v1.3.0/symbian/patches/h264-ref7/NIKINIKI_REF7_UNIVERSAL_SNR_R1.rmp)。
@@ -140,8 +143,7 @@ Belle 设备通常已经具备所需运行环境。Anna / 原版 Symbian³ 若�
 - Nokia 603 上，能够进入系统硬件解码路径的视频目前基本可以稳定达到 **30fps**。N8 一代的
   硬件解码能力低于 603，但对于其硬解兼容范围内的视频，仍预计能够保持流畅播放；
 - 直播链路仍属实验性功能，不作为当前正式版的稳定性承诺；
-- 初代 Symbian³ 设备的内置播放器黑屏属于已确认的系统底层限制，短期内没有应用层修复；
-  可改用系统播放器，但远程 HTTPS 流式能力仍取决于固件或可选补丁；
+- 系统播放器能否流式播放 HTTPS 视频取决于固件或可选补丁。
 - B 站接口、登录流程和媒体 URL 都可能随服务端变化。
 
 ## 后续计划
