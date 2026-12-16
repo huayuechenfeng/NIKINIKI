@@ -205,7 +205,7 @@ private:
 
     QWidget *m_returnWidget;
     VideoPlayerDelegate *m_delegate;
-    const bool m_compactE7VideoWindows;
+    const bool m_compactVideoWindows;
     VideoPlaybackBackend *m_player;
     QNetworkAccessManager *m_downloadManager;
     QNetworkReply *m_downloadReply;

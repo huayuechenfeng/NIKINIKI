@@ -9,14 +9,14 @@
 </p>
 
 <p align="center">
-  <strong>1.6.0 · Nokia E7 内置硬解黑屏修复</strong>
+  <strong>1.6.1 · 初代 Symbian³ 内置硬解黑屏修复</strong>
 </p>
 
 > **初代 Symbian³ 播放说明**
 >
-> 针对 Nokia N8、E7、X7、C7 等初代 Symbian³ 机型可能遇到的内置 MMF 硬解黑屏问题，
-> 1.6.0 提供了修复方案。目前仅在 **Nokia E7（RM-626，Belle Refresh `111.040.1511`）**
-> 上启用该修复并通过[实机测试](docs/reference/DEVICE_TEST_MATRIX.md#e7-1-6-mmf)。
+> 1.6.1 为 Nokia N8、E7、X7、C7、C6-01、T7 等初代 Symbian³ 机型默认启用内置 MMF 硬解黑屏修复，
+> 不再限制固件版本。**这项修复仅在 Nokia E7（RM-626，Belle Refresh `111.040.1511`）上做过[实机测试](docs/reference/DEVICE_TEST_MATRIX.md#e7-1-6-1-mmf)。**
+> 其他机型和固件的实际播放效果仍待验证。
 > 如遇黑屏，可在“设置 → 播放方式”中选择系统播放器，详见[故障排查](docs/user/TROUBLESHOOTING_ZH.md)。
 
 > **H.264 ref7 破解补丁下载**：
@@ -42,12 +42,12 @@
 
 ## 下载 1.6
 
-- [NIKINIKI 1.6.0 GitHub Release](https://github.com/huayuechenfeng/NIKINIKI/releases/tag/v1.6.0)
-- [直接下载正式 SIS](https://github.com/huayuechenfeng/NIKINIKI/releases/download/v1.6.0/NIKINIKI_1.6.0_release.sis)
-- [LGPL 重链接材料](https://github.com/huayuechenfeng/NIKINIKI/releases/download/v1.6.0/NIKINIKI_1.6.0_relink_materials.zip)
+- [NIKINIKI 1.6.1 GitHub Release](https://github.com/huayuechenfeng/NIKINIKI/releases/tag/v1.6.1)
+- [直接下载正式 SIS](https://github.com/huayuechenfeng/NIKINIKI/releases/download/v1.6.1/NIKINIKI_1.6.1_release.sis)
+- [LGPL 重链接材料](https://github.com/huayuechenfeng/NIKINIKI/releases/download/v1.6.1/NIKINIKI_1.6.1_relink_materials.zip)
 
 安装包大小、SHA-256、签名和重链接材料清单见
-[1.6.0 发布说明](docs/releases/RELEASE_1.6.0_ZH.md)。若新版本安装、启动或系统播放器交接异常，
+[1.6.1 发布说明](docs/releases/RELEASE_1.6.1_ZH.md)。若新版本安装、启动或系统播放器交接异常，
 请到 QQ 群 `977410275` 反馈。
 
 ## 安装前置说明
@@ -64,7 +64,7 @@ Qt Mobility 1.2.x。完整顺序和运行库下载见[安装指南](docs/user/IN
 
 ## 1.6 更新重点
 
-在上述 E7 固件上，应用使用轻量原生视频窗口，横屏播放时暂时释放浏览页缩略图占用的图形内存，返回后恢复图片。
+在上述初代机型上，应用使用轻量原生视频窗口，横屏播放时暂时释放浏览页缩略图占用的图形内存，返回后恢复图片。
 如果系统解码器拒绝视频的参考帧数量，建议选用自动解码。此版本不会更改系统解码器的限制。
 内置播放器、透明控制层、首页和系统播放器选项继续可用。
 
@@ -122,8 +122,8 @@ MMF/FFmpeg 路由完全不变。
 |---|---|
 | **Nokia 603 / Belle** | 主要开发与真机验证基线 |
 | Nokia 700 / 701 / 808 等原生 Belle | 受支持；欢迎补充独立真机反馈 |
-| Nokia E7 RM-626 / Belle Refresh `111.040.1511` | 1.6.0 针对此固件优化内置硬解和弹幕显示 |
-| 其他 E7 固件及 Nokia N8 / X7 / C7 等初代 Symbian³ | 内置播放可能黑屏，可在设置中选择系统播放器 |
+| Nokia E7 RM-626 / Belle Refresh `111.040.1511` | 1.6.0 已实测内置硬解、弹幕和控制，1.6.1 待复测 |
+| 其他 E7 固件及 Nokia N8 / X7 / C7 / C6-01 / T7 | 默认启用相同修复，尚待实机验证 |
 | Symbian Anna / 原版 Symbian³ | 使用同一 SIS；需补齐运行库，内置播放仍受具体固件能力限制 |
 
 Belle 设备通常已经具备所需运行环境。Anna / 原版 Symbian³ 若缺少运行库，需要先安装

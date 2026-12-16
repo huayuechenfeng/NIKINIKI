@@ -4,7 +4,8 @@
 
 | 版本 | 状态 | 文档 |
 |---|---|---|
-| 1.6.0 | 当前正式公开版本 | [RELEASE_1.6.0_ZH.md](RELEASE_1.6.0_ZH.md) |
+| 1.6.1 | 当前正式公开版本 | [RELEASE_1.6.1_ZH.md](RELEASE_1.6.1_ZH.md) |
+| 1.6.0 | 正式公开版本 | [RELEASE_1.6.0_ZH.md](RELEASE_1.6.0_ZH.md) |
 | 1.3.0 | 正式公开版本 | [RELEASE_1.3.0_ZH.md](RELEASE_1.3.0_ZH.md) |
 | 1.2.0 | 正式公开版本 | [RELEASE_1.2.0_ZH.md](RELEASE_1.2.0_ZH.md) |
 | 1.1.0 | 正式公开版本 | [RELEASE_1.1.0_ZH.md](RELEASE_1.1.0_ZH.md) |
@@ -14,6 +15,6 @@
 | 0.5.x–0.6.x | 历史实验版本 | [旧发布说明](../archive/release-notes/) |
 
 当前 LGPL 重链接材料说明见
-[1.6.0 重链接材料](RELEASE_1.6.0_RELINK_MATERIALS_ZH.md)。
+[1.6.1 重链接材料](RELEASE_1.6.1_RELINK_MATERIALS_ZH.md)。
 
 Debug、unsigned、探针和带实验代号的 SIS 不是公开正式版本。

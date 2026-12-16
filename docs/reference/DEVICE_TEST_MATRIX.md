@@ -9,9 +9,23 @@
 | Device | Firmware | Screen/input | Debug transport | Status |
 |---|---|---|---|---|
 | Nokia 603 | `113.010.1506` / Belle | touch, portrait test | Public CODA 1.0.6, WLAN（私网端点省略）, KBA | Active development device |
-| Nokia E7 | 见下方“运行环境固定”已查询记录 | 本轮固定竖屏参照；滑盖状态未完整记录 | 已有 CODA 运行/重连记录，端点仅留本地 | 成功探针与应用内黑屏均有观察；详见 [Evidence Ledger](#e7-evidence-ledger)，普通 Release 未验收 |
+| Nokia E7 | RM-626 / Belle Refresh `111.040.1511` | 360×640 / 640×360 | USB | [1.6.0 内置播放](#e7-1-6-mmf) · [1.6.1 机型扩展](#e7-1-6-1-mmf) |
 
 The WLAN address is DHCP-assigned and must be rechecked in CODA before later sessions.
+
+<a id="e7-1-6-1-mmf"></a>
+
+## 1.6.1 初代 Symbian³ 内置 MMF 播放
+
+这项修复的实机播放记录仅来自 [E7 的 1.6.0 正式签署包](#e7-1-6-mmf)。
+1.6.1 沿用相同播放逻辑，扩展产品识别范围。
+
+- GCCE Debug 和 Release 均为 0 errors、33 warnings。解包后，ARMv5 程序与 Release 编译产物一致。
+  还原压缩代码段后，确认含 10 个产品代码，不再含原先限定的固件版本号。
+- [机型识别测试](../../tools/test_first_generation_video.cpp)通过 25 个启用样例和 21 个保持原路径的样例。
+  这些是主机测试，不能替代真机安装或播放。
+- E7 上的 1.6.1 签署包在安装前已逐字节回读校验。安装期间 USB 中断，未确认安装结果和新版播放表现。
+- N8、X7、C7、C6-01、T7 和其他 E7 固件均未实测本项修复。
 
 <a id="e7-1-6-mmf"></a>
 

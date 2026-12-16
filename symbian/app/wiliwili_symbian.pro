@@ -1,6 +1,6 @@
 TEMPLATE = app
 TARGET = wiliwili_symbian
-VERSION = 1.6.0
+VERSION = 1.6.1
 DEFINES += WILIWILI_SYMBIAN_VERSION_STR=\"$$VERSION\"
 
 # NIKINIKI is the public product name. Keep the proven executable target,
@@ -250,6 +250,7 @@ SOURCES += $$PWD/main.cpp \
 # VideoPlayerWidget owns the native-orientation workAreaResized() state
 # machine and therefore requires Qt 4's generated meta-object code.
 HEADERS += $$SYMBIAN_ROOT/include/ui/video_player_widget.h
+HEADERS += $$SYMBIAN_ROOT/include/platform/first_generation_video.h
 
 contains(CONFIG, applandscape1) {
     HEADERS += $$SYMBIAN_ROOT/include/platform/app_landscape_window_probe.h
