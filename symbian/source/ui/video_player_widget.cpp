@@ -719,6 +719,8 @@ public:
           m_e7DanmakuImages(KE7DanmakuCacheBytes),
           m_lastDanmakuPosition(-1),
           m_e7PaintInterval(KOverlayFrameIntervalMilliseconds),
+          m_e7PreviousMargin(0),
+          m_e7HasMargin(false),
           m_e7SteadySamples(0)
 #ifdef WILIWILI_ENABLE_DEVVIDEO_DIRECT_PROBE
           , m_directProbeMode(false), m_directProbeTouchActive(false),
@@ -964,6 +966,7 @@ public:
     {
         m_lastDanmakuPosition = -1;
         m_e7PaintInterval = KOverlayFrameIntervalMilliseconds;
+        m_e7HasMargin = false;
         m_e7SteadySamples = 0;
         m_positionCacheClock = QTime();
         m_positionCacheBaseMilliseconds = 0;
@@ -1023,6 +1026,18 @@ public:
         if (m_framePositionValid)
             return m_framePositionMilliseconds;
         return m_owner->m_player->position();
+    }
+
+    bool animationDue() const
+    {
+        // The 40 ms timer itself caps the rate. A tick rounded to 39 ms
+        // must not turn into an 80 ms gap when the media clock is moving.
+        const int tolerance = m_owner->m_player->isAvcHardwarePlaybackActive()
+            ? 0 : 4;
+        const qint64 advance = presentationPosition() - m_lastDanmakuPosition;
+        const qreal rate = m_owner->m_player->playbackRate();
+        return advance > 0 && advance >=
+            static_cast<qint64>((m_e7PaintInterval - tolerance) * rate);
     }
 
     bool hasVisibleDanmaku(qint64 position) const
@@ -1111,14 +1126,24 @@ public:
             m_danmakuWasVisible && elapsed >= KPositionRefreshMilliseconds) {
             const qint64 advanced = position - m_positionCacheBaseMilliseconds;
             const qint64 expected = static_cast<qint64>(elapsed * rate);
-            if (advanced < expected * 9 / 10) {
+            // MMF can report a short advance followed by a compensating
+            // longer one. Base pressure on adjacent 500 ms samples, while
+            // reacting immediately to a stalled playback clock.
+            const qint64 margin = advanced - expected * 9 / 10;
+            if (advanced < expected / 2 ||
+                (m_e7HasMargin && margin + m_e7PreviousMargin < 0)) {
                 m_e7SteadySamples = 0;
                 m_e7PaintInterval = qMin(120, m_e7PaintInterval + 20);
-            } else if (++m_e7SteadySamples >= 4) {
+            } else if (m_e7HasMargin && ++m_e7SteadySamples >= 4) {
                 m_e7SteadySamples = 0;
                 m_e7PaintInterval = qMax(KOverlayFrameIntervalMilliseconds,
-                                         m_e7PaintInterval - 10);
+                                         m_e7PaintInterval - 20);
             }
+            m_e7PreviousMargin = margin;
+            m_e7HasMargin = true;
+        } else if (m_owner->m_compactE7VideoWindows) {
+            m_e7HasMargin = false;
+            m_e7SteadySamples = 0;
         }
         m_positionCacheBaseMilliseconds = position;
         m_positionCacheRate = rate;
@@ -1305,9 +1330,7 @@ protected:
             } else if (!downloadProgressVisible() &&
                        (danmakuVisible || m_danmakuWasVisible) &&
                        (m_lastDanmakuPosition < 0 || !danmakuVisible ||
-                        presentationPosition() >= m_lastDanmakuPosition +
-                            static_cast<qint64>(m_e7PaintInterval *
-                                m_owner->m_player->playbackRate()))) {
+                        animationDue())) {
                 update();
             }
         } else if (controlsChanged || m_controlsVisible ||
@@ -2274,6 +2297,8 @@ private:
     QCache<int, RasterizedDanmaku> m_e7DanmakuImages;
     qint64 m_lastDanmakuPosition;
     int m_e7PaintInterval;
+    qint64 m_e7PreviousMargin;
+    bool m_e7HasMargin;
     int m_e7SteadySamples;
     QRect m_backBox;
     QRect m_playBox;
