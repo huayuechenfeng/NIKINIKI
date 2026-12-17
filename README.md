@@ -9,14 +9,14 @@
 </p>
 
 <p align="center">
-  <strong>1.6.1 · 初代 Symbian³ 内置硬解黑屏修复</strong>
+  <strong>1.7.0 · 修复初代 Symbian³ 黑屏和流式播放失败，改善播放流畅度</strong>
 </p>
 
 > **初代 Symbian³ 播放说明**
 >
-> 1.6.1 为 Nokia N8、E7、X7、C7、C6-01、T7 等初代 Symbian³ 机型默认启用内置 MMF 硬解黑屏修复，
-> 不再限制固件版本。**这项修复仅在 Nokia E7（RM-626，Belle Refresh `111.040.1511`）上做过[实机测试](docs/reference/DEVICE_TEST_MATRIX.md#e7-1-6-1-mmf)。**
-> 其他机型和固件的实际播放效果仍待验证。
+> 1.7.0 修复了已联网却无法流式播放的问题，减少了边下边播期间的卡顿，并保留了内置硬解黑屏修复。
+> Nokia N8、E7、X7、C7、C6-01、T7 等机型自动启用这些改进。**目前仅在 Nokia E7 上做过[实机验证](docs/reference/DEVICE_TEST_MATRIX.md#e7-1-7-vod)。**
+> 以前切换到系统播放器的用户，可在“设置 → 播放方式”中选回内置流式播放。
 > 如遇黑屏，可在“设置 → 播放方式”中选择系统播放器，详见[故障排查](docs/user/TROUBLESHOOTING_ZH.md)。
 
 > **H.264 ref7 破解补丁下载**：
@@ -40,14 +40,14 @@
 本项目的开发过程中使用了 **vibecoding（AI 辅助编程）**。设计取舍、实机验证、
 构建与发布均由维护者确认。
 
-## 下载 1.6
+## 下载 1.7
 
-- [NIKINIKI 1.6.1 GitHub Release](https://github.com/huayuechenfeng/NIKINIKI/releases/tag/v1.6.1)
-- [直接下载正式 SIS](https://github.com/huayuechenfeng/NIKINIKI/releases/download/v1.6.1/NIKINIKI_1.6.1_release.sis)
-- [LGPL 重链接材料](https://github.com/huayuechenfeng/NIKINIKI/releases/download/v1.6.1/NIKINIKI_1.6.1_relink_materials.zip)
+- [NIKINIKI 1.7.0 GitHub Release](https://github.com/huayuechenfeng/NIKINIKI/releases/tag/v1.7.0)
+- [直接下载正式 SIS](https://github.com/huayuechenfeng/NIKINIKI/releases/download/v1.7.0/NIKINIKI_1.7.0_release.sis)
+- [LGPL 重链接材料](https://github.com/huayuechenfeng/NIKINIKI/releases/download/v1.7.0/NIKINIKI_1.7.0_relink_materials.zip)
 
 安装包大小、SHA-256、签名和重链接材料清单见
-[1.6.1 发布说明](docs/releases/RELEASE_1.6.1_ZH.md)。若新版本安装、启动或系统播放器交接异常，
+[1.7.0 发布说明](docs/releases/RELEASE_1.7.0_ZH.md)。若新版本安装、启动或系统播放器交接异常，
 请到 QQ 群 `977410275` 反馈。
 
 ## 安装前置说明
@@ -62,9 +62,12 @@ Qt Mobility 1.2.x。完整顺序和运行库下载见[安装指南](docs/user/IN
 软件的正常使用、功能获取或源码开放：
 [爱发电支持 NIKINIKI](https://afdian.com/a/nankoku)。
 
-## 1.6 更新重点
+## 1.7 更新重点
 
-在上述初代机型上，应用使用轻量原生视频窗口，横屏播放时暂时释放浏览页缩略图占用的图形内存，返回后恢复图片。
+- **黑屏修复**。沿用 1.6 系列的轻量视频窗口，解决部分初代设备内置硬解有声无画的问题。
+- **流式播放修复**。手机只有一条活动网络连接时，内置播放器直接使用该接入点，避免连接失败。
+- **边下边播更流畅**。开始播放后分小块异步写入缓存，减少下载期间的停顿。控制栏也能自动隐藏。
+
 如果系统解码器拒绝视频的参考帧数量，建议选用自动解码。此版本不会更改系统解码器的限制。
 内置播放器、透明控制层、首页和系统播放器选项继续可用。
 
@@ -122,7 +125,7 @@ MMF/FFmpeg 路由完全不变。
 |---|---|
 | **Nokia 603 / Belle** | 主要开发与真机验证基线 |
 | Nokia 700 / 701 / 808 等原生 Belle | 受支持；欢迎补充独立真机反馈 |
-| Nokia E7 RM-626 / Belle Refresh `111.040.1511` | 1.6.0 已实测内置硬解、弹幕和控制，1.6.1 待复测 |
+| Nokia E7 RM-626 / Belle Refresh `111.040.1511` | [内置播放与网络测试记录](docs/reference/DEVICE_TEST_MATRIX.md#e7-1-7-vod) |
 | 其他 E7 固件及 Nokia N8 / X7 / C7 / C6-01 / T7 | 默认启用相同修复，尚待实机验证 |
 | Symbian Anna / 原版 Symbian³ | 使用同一 SIS；需补齐运行库，内置播放仍受具体固件能力限制 |
 

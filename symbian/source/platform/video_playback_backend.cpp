@@ -17,6 +17,8 @@
 #include <coecntrl.h>
 #include <eikenv.h>
 #include <f32file.h>
+#include <es_sock.h>
+#include <es_enum.h>
 #include <mmf/common/mmfbase.h>
 #include <mmf/common/mmferrors.h>
 #include <mmf/common/mmfvideo.h>
@@ -40,6 +42,24 @@ namespace wiliwili {
 
 #ifdef Q_OS_SYMBIAN
 namespace {
+
+// A default IAP can fail during MMF Prepare even when the API connection
+// is working. Never start a bearer or guess between active connections.
+static TInt singleActiveIap()
+{
+    RSocketServ sockets;
+    RConnection connection;
+    TUint count = 0;
+    TConnectionInfoBuf info;
+    TInt iap = KUseDefaultIap;
+    if (sockets.Connect() == KErrNone && connection.Open(sockets) == KErrNone &&
+        connection.EnumerateConnections(count) == KErrNone && count == 1 &&
+        connection.GetConnectionInfo(1, info) == KErrNone && info().iIapId > 0)
+        iap = info().iIapId;
+    connection.Close();
+    sockets.Close();
+    return iap;
+}
 
 class DevVideoProbeObserver : public MMMFDevVideoPlayObserver
 {
@@ -2048,7 +2068,8 @@ VideoPlaybackBackend::~VideoPlaybackBackend()
 
 void VideoPlaybackBackend::setMedia(
     const QMediaContent &media,
-    const QByteArray &mimeType)
+    const QByteArray &mimeType,
+    bool preferActiveIap)
 {
     const QUrl url = media.canonicalUrl();
     qDebug() << "WW:NATIVE_MMF_STAGE" << 40 << "set-media-enter"
@@ -2118,9 +2139,10 @@ void VideoPlaybackBackend::setMedia(
         const TPtrC8 mimeDescriptor(
             reinterpret_cast<const TUint8 *>(mimeType.constData()),
             mimeType.size());
+        const TInt iap = preferActiveIap ? singleActiveIap() : KUseDefaultIap;
         TRAP(openError,
             m_impl->player->OpenUrlL(
-                descriptor, KUseDefaultIap, mimeDescriptor, controllerUid));
+                descriptor, iap, mimeDescriptor, controllerUid));
     }
     qDebug() << "WW:NATIVE_MMF_STAGE" << 51 << "open-call-after"
              << openError;
@@ -2131,6 +2153,7 @@ void VideoPlaybackBackend::setMedia(
 #else
     Q_UNUSED(url);
     Q_UNUSED(mimeType);
+    Q_UNUSED(preferActiveIap);
     m_impl->fail(-5, "unsupported-platform");
 #endif
 }

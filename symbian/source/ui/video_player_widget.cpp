@@ -133,13 +133,20 @@ static bool systemPlayerUsesCompleteDownload(int playbackMode)
 // CVideoPlayerUtility2::OpenFileL() fail with KErrInUse (-14) while the
 // download is still active.
 class LocalDownloadWriter
+#ifdef Q_OS_SYMBIAN
+    : public CActive
+#endif
 {
 public:
     LocalDownloadWriter()
 #ifdef Q_OS_SYMBIAN
-        : m_sessionConnected(false), m_open(false)
+        : CActive(EPriorityStandard), m_sessionConnected(false), m_open(false),
+          m_descriptor(0, 0), m_result(KErrNone), m_finishing(false)
 #endif
     {
+#ifdef Q_OS_SYMBIAN
+        CActiveScheduler::Add(this);
+#endif
     }
 
     ~LocalDownloadWriter()
@@ -202,9 +209,33 @@ public:
 #endif
     }
 
+#ifdef Q_OS_SYMBIAN
+    // The file server may retain both the descriptor and its backing store.
+    // Keep one request outstanding and let the next pump tick collect it.
+    void appendAsync(const QByteArray &data)
+    {
+        m_pending = data;
+        m_descriptor.Set(reinterpret_cast<const TUint8 *>(m_pending.constData()),
+                         m_pending.size());
+        m_file.Write(m_descriptor, iStatus);
+        SetActive();
+    }
+
+    void finishAsync()
+    {
+        m_finishing = true;
+        m_file.Flush(iStatus);
+        SetActive();
+    }
+
+    bool finishing() const { return m_finishing; }
+    bool succeeded() const { return m_result == KErrNone; }
+#endif
+
     void close()
     {
 #ifdef Q_OS_SYMBIAN
+        Cancel();
         if (m_open) {
             m_file.Close();
             m_open = false;
@@ -220,10 +251,26 @@ public:
 
 private:
 #ifdef Q_OS_SYMBIAN
+    void RunL()
+    {
+        m_result = iStatus.Int();
+        m_pending.clear();
+    }
+
+    void DoCancel()
+    {
+        // RFile has no WriteCancel. CActive::Cancel waits for completion
+        // before close() releases the file handle and descriptor storage.
+    }
+
     RFs m_fileSession;
     RFile m_file;
     bool m_sessionConnected;
     bool m_open;
+    QByteArray m_pending;
+    TPtrC8 m_descriptor;
+    TInt m_result;
+    bool m_finishing;
 #else
     QFile m_file;
 #endif
@@ -1267,7 +1314,8 @@ protected:
         }
 #endif
         bool controlsChanged = false;
-        if (m_owner && m_owner->m_downloadReply) {
+        if (m_owner && m_owner->m_downloadReply &&
+            !m_owner->m_downloadPump.isActive()) {
             controlsChanged = !m_controlsVisible;
             m_controlsVisible = true;
             m_controlsAge = 0;
@@ -2906,7 +2954,8 @@ void VideoPlayerWidget::openMmfSourceAt(int index, const char *reason)
     m_sourceClock.restart();
     const QByteArray mimeType = playbackMimeTypeForUrl(
         m_sourceUrls.at(index), m_liveMimeVariant);
-    m_player->setMedia(QMediaContent(request), mimeType);
+    m_player->setMedia(QMediaContent(request), mimeType,
+                       m_compactVideoWindows && !m_isLive);
     m_player->play();
     m_lastReportedError = -1;
     qDebug() << "WW:PLAYER_SOURCE"
@@ -3899,8 +3948,19 @@ void VideoPlayerWidget::openLocalDownloadForPlayback(const char *reason)
         m_localPlaybackActive || m_downloadBytes < 4096) {
         return;
     }
-    if (m_downloadFile)
-        m_downloadFile->flush();
+    if (m_downloadFile && !m_downloadFile->flush()) {
+        cancelLocalDownloadFallback(true);
+        m_policyRouteFailed = true;
+        m_overlay->update();
+        return;
+    }
+    if (m_compactVideoWindows && m_downloadReply && !m_isLive &&
+        m_openLocalWhileDownloading) {
+        // Keep a small amount of network read-ahead after the initial
+        // prebuffer. Drain it independently of the 500 ms control poll.
+        m_downloadReply->setReadBufferSize(256 * 1024);
+        m_downloadPump.start(100, this);
+    }
     recreateMediaPlayer(false);
     m_player->setNativeVideoEnabled(!m_softwareVideoRouteSelected);
     m_player->setMedia(QMediaContent(
@@ -3922,9 +3982,28 @@ void VideoPlayerWidget::pollLocalDownloadFallback()
     }
     if (!m_downloadReply || !m_downloadFile)
         return;
-    const QByteArray available = m_downloadReply->readAll();
+#ifdef Q_OS_SYMBIAN
+    if (m_downloadFile->IsActive())
+        return;
+    if (!m_downloadFile->succeeded()) {
+        cancelLocalDownloadFallback(true);
+        m_policyRouteFailed = true;
+        m_overlay->update();
+        return;
+    }
+#endif
+    const bool paced = m_downloadPump.isActive();
+    const QByteArray available = paced
+        ? m_downloadReply->read(48 * 1024) : m_downloadReply->readAll();
     if (!available.isEmpty()) {
-        const qint64 written = m_downloadFile->write(available);
+        qint64 written;
+#ifdef Q_OS_SYMBIAN
+        if (paced) {
+            m_downloadFile->appendAsync(available);
+            written = available.size();
+        } else
+#endif
+            written = m_downloadFile->write(available);
         if (written != available.size()) {
             qDebug() << "WW:PLAYER_LOCAL_WRITE_FAILED"
                      << written << available.size();
@@ -3940,7 +4019,7 @@ void VideoPlayerWidget::pollLocalDownloadFallback()
             return;
         }
         m_downloadBytes += written;
-        if (m_localPlaybackActive && !m_downloadFile->flush()) {
+        if (m_localPlaybackActive && !paced && !m_downloadFile->flush()) {
             qDebug() << "WW:PLAYER_LOCAL_FLUSH_FAILED"
                      << m_downloadBytes;
             cancelLocalDownloadFallback(true);
@@ -3977,22 +4056,34 @@ void VideoPlayerWidget::pollLocalDownloadFallback()
     if (m_openLocalWhileDownloading && !m_localPlaybackActive &&
         m_downloadBytes >= KOpenFileStreamingStartBytes) {
         openLocalDownloadForPlayback("progressive-threshold");
+        if (!m_downloadReply)
+            return;
     }
-    if (!m_downloadReply->isFinished())
+    // QNetworkReply may signal finished with unread bytes still buffered.
+    if (!m_downloadReply->isFinished() || m_downloadReply->bytesAvailable() > 0)
         return;
+#ifdef Q_OS_SYMBIAN
+    if (paced && !m_downloadFile->finishing()) {
+        if (!m_downloadFile->IsActive())
+            m_downloadFile->finishAsync();
+        return;
+    }
+#endif
+    m_downloadPump.stop();
 
     const QNetworkReply::NetworkError error = m_downloadReply->error();
     const int status = m_downloadReply->attribute(
         QNetworkRequest::HttpStatusCodeAttribute).toInt();
     const QString errorText = m_downloadReply->errorString();
-    m_downloadFile->flush();
+    const bool flushed = paced || m_downloadFile->flush();
     m_downloadFile->close();
     delete m_downloadFile;
     m_downloadFile = 0;
     m_downloadReply->deleteLater();
     m_downloadReply = 0;
 
-    if (error != QNetworkReply::NoError ||
+    if (!flushed || error != QNetworkReply::NoError ||
+        (status >= 300 && status < 400) ||
         m_downloadBytes < 4096) {
         qDebug() << "WW:PLAYER_LOCAL_FAILED"
                  << status << static_cast<int>(error)
@@ -4048,6 +4139,7 @@ void VideoPlayerWidget::pollLocalDownloadFallback()
 
 void VideoPlayerWidget::cancelLocalDownloadFallback(bool removeFile)
 {
+    m_downloadPump.stop();
     if (removeFile && m_localPlaybackActive && m_player) {
         m_player->stop();
         m_player->clearMedia();
@@ -5289,6 +5381,11 @@ void VideoPlayerWidget::closeEvent(QCloseEvent *event)
 
 void VideoPlayerWidget::timerEvent(QTimerEvent *event)
 {
+    if (m_downloadPump.isActive() && event->timerId() == m_downloadPump.timerId()) {
+        pollLocalDownloadFallback();
+        event->accept();
+        return;
+    }
     if (event->timerId() == m_screenAwakeTimerId) {
 #ifdef Q_OS_SYMBIAN
         // Reset the OS inactivity timer so the screen saver/backlight timeout
@@ -5430,7 +5527,8 @@ void VideoPlayerWidget::timerEvent(QTimerEvent *event)
         QWidget::timerEvent(event);
         return;
     }
-    pollLocalDownloadFallback();
+    if (!m_downloadPump.isActive())
+        pollLocalDownloadFallback();
     pollAvcHardwareProbe();
     if (isVisible() && m_player && m_localPlaybackActive &&
         m_player->error() != VideoPlaybackBackend::NoError &&
@@ -5482,6 +5580,13 @@ void VideoPlayerWidget::timerEvent(QTimerEvent *event)
             qDebug() << "WW:PLAYER_LIVE_DEMUX_FALLBACK"
                      << (m_sourceIndex + 1) << "after-direct";
             startLiveFlvDemuxFallback(m_sourceIndex);
+#ifdef Q_OS_SYMBIAN
+        } else if (!m_isLive && m_compactVideoWindows && !m_localFallbackAttempted &&
+                   m_playbackMode == UrlStreamingPlayback &&
+                   m_lastReportedError == KErrCouldNotConnect) {
+            // Do not repeat a bearer failure for every URL and a second pass.
+            startLocalDownloadFallback(0, true);
+#endif
         } else if (m_sourceIndex + 1 < m_sourceUrls.size()) {
             m_liveMimeVariant = 0;
             scheduleSourceAt(m_sourceIndex + 1, 300);
@@ -5539,7 +5644,7 @@ void VideoPlayerWidget::timerEvent(QTimerEvent *event)
         }
     }
     if (!m_compactVideoWindows || m_overlay->controlsVisible() ||
-        m_downloadReply || m_overlay->qualityMenuVisible())
+        (m_downloadReply && !m_downloadPump.isActive()) || m_overlay->qualityMenuVisible())
         m_overlay->update();
     event->accept();
 }

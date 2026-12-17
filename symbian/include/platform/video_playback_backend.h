@@ -54,7 +54,8 @@ public:
 
     void setMedia(
         const QMediaContent &media,
-        const QByteArray &mimeType = QByteArray());
+        const QByteArray &mimeType = QByteArray(),
+        bool preferActiveIap = false);
     void clearMedia();
     void play();
     void pause();

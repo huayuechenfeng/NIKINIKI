@@ -1,13 +1,13 @@
 # NIKINIKI 当前状态
 
 > 状态：Active
-> 适用版本：1.6.1
+> 适用版本：1.7.0
 > 最近事实核验：2026-12-17
 > 本页职责：描述当前实现和验证边界，不记录实验过程或发布校验值
 
 ## 发布基线
 
-当前统一包的安装和签名信息见 [1.6.1 发布说明](releases/RELEASE_1.6.1_ZH.md)。
+当前统一包的安装和签名信息见 [1.7.0 发布说明](releases/RELEASE_1.7.0_ZH.md)。
 
 当前统一包：
 
@@ -15,7 +15,7 @@
 - 使用最低 `Symbian3Qt474` 构建，一个应用 SIS 覆盖 Symbian³、Anna 和 Belle；
 - Nokia 603 / Nokia Belle 是当前主要真机基线；
 - Nokia 603、700、701、808 等原生 Belle 设备继续使用统一包；
-- N8、E7、X7、C7、C6-01 和 T7 默认启用内置硬解黑屏修复，不限制固件版本。
+- N8、E7、X7、C7、C6-01 和 T7 默认启用内置硬解黑屏修复、活动接入点选择和异步缓存写入，不限制固件版本。
   仅 E7 有此修复的实机记录。系统播放器交接仍可用。
 
 ## 已实现能力
@@ -94,7 +94,7 @@ Referer。系统播放器的“边下边播”和“下载后播放”语义相�
 - Debug 和 Release 普通构建均已通过，1.0 Release 为 `sbs errors: 0`，32 条为既有 SDK/GCCE 警告。
 - 用户已完成 1.2 Nokia 603 功能验收：首页卡片滚动优化、音量控制、相关推荐、动态正文与评论
   排版均确认可用；普通滚动弹幕从右边缘进入，顶部/底部固定弹幕保持居中。
-- 当前 E7 固件的内置硬解验证见[设备矩阵](reference/DEVICE_TEST_MATRIX.md#e7-1-6-mmf)。
+- 当前 E7 固件的内置硬解验证见[设备矩阵](reference/DEVICE_TEST_MATRIX.md#e7-1-7-vod)。
   先前的 [MMF Prepare 错误研究](research/player/E7_MMF_PREPARE_ERROR_SOURCE_ZH.md)
   只用于追溯旧失败路径。
 - 系统播放器交接已覆盖设置迁移、360P MP4 链接直交、完整下载、MP4 核验、失败提示、
@@ -147,7 +147,7 @@ Referer。系统播放器的“边下边播”和“下载后播放”语义相�
 
 | 事实 | 维护位置 |
 |---|---|
-| 安装包和签名 | `docs/releases/RELEASE_1.6.1_ZH.md` |
+| 安装包和签名 | `docs/releases/RELEASE_1.7.0_ZH.md` |
 | 真机通过/失败 | `docs/reference/DEVICE_TEST_MATRIX.md` |
 | 工具链版本 | `docs/reference/TOOLCHAIN_REPORT.md` |
 | 当前播放结构 | `docs/developer/PLAYBACK_ARCHITECTURE_ZH.md` |

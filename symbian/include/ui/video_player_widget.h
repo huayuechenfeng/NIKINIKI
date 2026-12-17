@@ -1,6 +1,7 @@
 #ifndef WILIWILI_SYMBIAN_VIDEO_PLAYER_WIDGET_H
 #define WILIWILI_SYMBIAN_VIDEO_PLAYER_WIDGET_H
 
+#include <QtCore/QBasicTimer>
 #include <QtCore/QByteArray>
 #include <QtCore/QString>
 #include <QtCore/QStringList>
@@ -209,6 +210,7 @@ private:
     VideoPlaybackBackend *m_player;
     QNetworkAccessManager *m_downloadManager;
     QNetworkReply *m_downloadReply;
+    QBasicTimer m_downloadPump;
     LocalDownloadWriter *m_downloadFile;
     FlvLiveDemuxer *m_liveFlvDemuxer;
     Mp4AvcProbeReader *m_avcProbeReader;

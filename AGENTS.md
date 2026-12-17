@@ -76,7 +76,7 @@ H.264 ref7 硬解支线已按 H1 结题。Direct DevVideo Header/Submit split �
 
 ## 当前发布
 
-1.6.1 的安装包、大小、SHA-256、签名和重链接材料见 `docs/releases/RELEASE_1.6.1_ZH.md`。
+1.7.0 的安装包、大小、SHA-256、签名和重链接材料见 `docs/releases/RELEASE_1.7.0_ZH.md`。
 
 旧版完整指南已封存在
 `docs/archive/wiliwiliforsymbian3/AGENTS_LEGACY_2026-08-29.md`，只用于追溯。

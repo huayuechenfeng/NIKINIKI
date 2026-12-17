@@ -32,12 +32,23 @@ Bilibili progressive MP4
 
 | 设置 | 选项 | 实际路径 |
 |---|---|---|
-| 播放方式 | 流式播放 | MMF 直接 `OpenUrlL()`；原有 URL 全部失败后仍可做一次完整下载回退 |
-| 播放方式 | OpenFile 流式播放 | 网络通过 `EFileShareReadersOrWriters` 原生 `RFile` 写入临时 MP4；写入并 flush 至 8 MiB 后，MMF 以同一共享模式取得只读 `RFile` 并调用 `OpenFileL(RFile)`，下载继续追加和定期 flush；不足 8 MiB 的短文件在完成后打开 |
+| 播放方式 | 流式播放 | MMF 直接 `OpenUrlL()`。初代设备的连接失败处理见下文。其他情况下原有 URL 全部失败后仍可做一次完整下载回退 |
+| 播放方式 | OpenFile 流式播放 | 以 `EFileShareReadersOrWriters` 写入临时 MP4。达到 8 MiB 后先刷新，再由 MMF 以相同共享模式调用 `OpenFileL(RFile)`。不足 8 MiB 的短文件在下载完成后打开 |
 | 播放方式 | 下载后播放 | 完整下载临时 MP4 后再调用 `OpenFileL()`；准备和下载期间由现有 ARGB overlay 显示文件大小、已下载量、百分比和进度条 |
 | 解码方式 | 自动选择 | 保留 Broadcom header preflight：接受走 MMF，明确拒绝走 FFmpeg |
 | 解码方式 | 全程硬解 | 跳过 header preflight，直接走所选 MMF 传输路径，绝不进入 FFmpeg；固件不支持时允许失败或黑屏 |
 | 解码方式 | 全程软解 | 跳过 Broadcom 能力决定，MP4 Range 解析后直接启动 FFmpeg 视频；MMF 在 `Prepare` 后、`Play` 前尽力执行 `SetVideoEnabledL(false)`，AAC/时钟仍由 MMF 提供；旧 controller 拒绝关闭原生视频轨时继续使用上层不透明软件表面，只有解析或软件初始化失败才显示 `SWERR`，不暗中切回 MMF 视频 |
+
+使用初代设备紧凑窗口布局时，内置点播按以下规则处理网络和文件读写。
+
+- 远程打开前用 `RConnection` 枚举活动连接。仅有一条且能取得有效 IAP 时将它传给
+  `OpenUrlL()`，其余情况沿用系统默认值。应用不建立或切换接入点。遇到
+  `KErrCouldNotConnect (-34)` 时单向转为边下边播，后续备用地址只在本地下载路径内尝试。
+- 边下边播起播后，Qt 网络应答的读取缓冲上限设为 256 KiB，每 100 ms 最多追加 48 KiB。
+  起播前先同步刷新文件。起播后由 `CActive` 管理 `RFile` 的异步写入和最终刷新，同一时刻
+  最多一笔文件请求。网络应答结束后读完剩余字节，等最后一笔写入和刷新成功才关闭写端。
+  下载完成或取消时停止独立定时器，已在播放的媒体不重开。下载期间控制栏可按正常超时隐藏。
+  其他设备沿用 500 ms 轮询和每批追加后刷新。
 
 播放会话开始时锁定当次策略，设置变更从下一次播放生效。两种 `OpenFileL()` 路径共用单一、
 有 96 MiB 上限的临时缓存，关闭播放器时删除。当前 Range/FFmpeg 管线只支持 progressive MP4；
